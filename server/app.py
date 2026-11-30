@@ -695,7 +695,7 @@ class MedivoxAPIHandler(SimpleHTTPRequestHandler):
                 self._json_response({'success': False, 'message': 'User with this email already exists.'}, 400)
                 return
 
-            user_id = ('doc_' if role == 'doctor' else 'pat_') + str(int(time.time() * 1000))[-6:]
+            user_id = ('doc_' if role == 'doctor' else 'pat_') + f"{int(time.time() * 1000)}_{secrets.token_hex(3)}"
             c.execute('''
                 INSERT INTO users (id, name, email, password, role, language, age, gender, blood_group, allergies, consent_given)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
@@ -745,7 +745,7 @@ class MedivoxAPIHandler(SimpleHTTPRequestHandler):
             patient_name = body.get('patient_name', user['name'] if user else 'Arun Kumar')
 
             analysis = analyze_medical_report(raw_text, file_name, lang)
-            rep_id = 'rep_' + str(int(time.time() * 1000))[-6:]
+            rep_id = f"rep_{int(time.time() * 1000)}_{secrets.token_hex(3)}"
 
             conn = sqlite3.connect(DB_FILE)
             c = conn.cursor()
@@ -782,7 +782,7 @@ class MedivoxAPIHandler(SimpleHTTPRequestHandler):
 
             conn = sqlite3.connect(DB_FILE)
             c = conn.cursor()
-            cid = 'con_' + str(int(time.time() * 1000))[-6:]
+            cid = f"con_{int(time.time() * 1000)}_{secrets.token_hex(3)}"
             c.execute('INSERT INTO consultations (id, patient_id, mode, query, response, language) VALUES (?,?,?,?,?,?)',
                       (cid, patient_id, mode, query, ai_result['text'], lang))
             conn.commit()
@@ -813,7 +813,7 @@ class MedivoxAPIHandler(SimpleHTTPRequestHandler):
             return
 
         elif path == '/api/doctor/appointment':
-            aid = 'apt_' + str(int(time.time() * 1000))[-6:]
+            aid = f"apt_{int(time.time() * 1000)}_{secrets.token_hex(3)}"
             patient_id = body.get('patient_id', 'pat_101')
             patient_name = body.get('patient_name', 'Patient')
             doctor_name = body.get('doctor_name', 'Dr. Sundar Ramanathan, MD')
@@ -899,7 +899,7 @@ class MedivoxAPIHandler(SimpleHTTPRequestHandler):
             extracted_text = f"Medical diagnostic document: {filename}. Primary physiological parameters extracted."
 
         analysis = analyze_medical_report(extracted_text, filename, lang)
-        rep_id = 'rep_' + str(int(time.time() * 1000))[-6:]
+        rep_id = f"rep_{int(time.time() * 1000)}_{secrets.token_hex(3)}"
 
         conn = sqlite3.connect(DB_FILE)
         c = conn.cursor()

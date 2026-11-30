@@ -796,6 +796,10 @@ function initVoiceAssistantUI() {
     });
 
     window.voiceService.on('transcription', ({ text, isFinal }) => {
+      if (STATE.currentView === 'kiosk') {
+        handleKioskTranscription({ text, isFinal });
+        return;
+      }
       if (interimText) interimText.textContent = text || 'Listening...';
       const modalBox = document.getElementById('modal-transcription-box');
       if (modalBox) modalBox.textContent = text || 'Listening...';
@@ -864,8 +868,11 @@ function updateVoiceAssistantState(state, message) {
   }
 }
 
+let isSubmittingQuery = false;
+
 async function submitVoiceQuery(query) {
-  if (!query || !query.trim()) return;
+  if (!query || !query.trim() || isSubmittingQuery) return;
+  isSubmittingQuery = true;
 
   const chatMessages = document.getElementById('chat-messages');
   if (chatMessages) {
@@ -901,12 +908,14 @@ async function submitVoiceQuery(query) {
     if (chatMessages) {
       const aiBubble = document.createElement('div');
       aiBubble.className = 'chat-bubble ai';
-      aiBubble.innerHTML = `
-        ${escapeHtml(answer)}
-        <div class="chat-bubble-speaker" onclick="speakText('${escapeHtml(answer)}')">
-          🔊 Listen Again
-        </div>
-      `;
+      const msgSpan = document.createElement('span');
+      msgSpan.textContent = answer;
+      const speakerBtn = document.createElement('div');
+      speakerBtn.className = 'chat-bubble-speaker';
+      speakerBtn.textContent = '🔊 Listen Again';
+      speakerBtn.addEventListener('click', () => speakText(answer));
+      aiBubble.appendChild(msgSpan);
+      aiBubble.appendChild(speakerBtn);
       chatMessages.appendChild(aiBubble);
       chatMessages.scrollTop = chatMessages.scrollHeight;
     }
@@ -920,6 +929,8 @@ async function submitVoiceQuery(query) {
     if (window.voiceService) {
       window.voiceService.setState('error', { message: 'Connection to AI failed' });
     }
+  } finally {
+    isSubmittingQuery = false;
   }
 }
 
@@ -978,25 +989,25 @@ window.startKioskVoiceInteraction = function() {
   if (window.voiceService) {
     window.voiceService.setLanguage(STATE.currentLang);
     window.voiceService.startListening();
-
-    const onKioskTranscribe = ({ text, isFinal }) => {
-      if (output && text) {
-        output.innerHTML = `
-          <div style="background: rgba(56, 189, 248, 0.15); border: 2px solid #38BDF8; border-radius: var(--radius-md); padding: 1.5rem; margin-top: 1rem; color: #FFFFFF;">
-            <div style="font-size: 1.2rem; font-weight: 700; color: #38BDF8; margin-bottom: 0.5rem;">You Asked:</div>
-            <div style="font-size: 1.15rem; margin-bottom: 1rem;">"${escapeHtml(text)}"</div>
-            ${isFinal ? '<div style="color: #34D399; font-weight: 600;">Processing with MEDIBOOTH AI...</div>' : ''}
-          </div>
-        `;
-      }
-      if (isFinal) {
-        handleKioskQuery(text);
-      }
-    };
-
-    window.voiceService.on('transcription', onKioskTranscribe);
   }
 };
+
+function handleKioskTranscription({ text, isFinal }) {
+  const output = document.getElementById('kiosk-voice-output');
+  if (output && text) {
+    output.innerHTML = `
+      <div style="background: rgba(56, 189, 248, 0.15); border: 2px solid #38BDF8; border-radius: var(--radius-md); padding: 1.5rem; margin-top: 1rem; color: #FFFFFF;">
+        <div style="font-size: 1.2rem; font-weight: 700; color: #38BDF8; margin-bottom: 0.5rem;">You Asked:</div>
+        <div style="font-size: 1.15rem; margin-bottom: 1rem;">"${escapeHtml(text)}"</div>
+        ${isFinal ? '<div style="color: #34D399; font-weight: 600;">Processing with MEDIBOOTH AI...</div>' : ''}
+      </div>
+    `;
+  }
+  if (isFinal && text && text.trim()) {
+    if (window.voiceService) window.voiceService.stopListening();
+    handleKioskQuery(text);
+  }
+}
 
 async function handleKioskQuery(query) {
   const output = document.getElementById('kiosk-voice-output');
@@ -1007,15 +1018,16 @@ async function handleKioskQuery(query) {
       body: JSON.stringify({ query, language: STATE.currentLang, mode: 'kiosk' })
     });
     const data = await res.json();
+    const replyText = data.response || data.answer || '';
     if (output) {
       output.innerHTML = `
         <div style="background: #152238; border: 2px solid #38BDF8; border-radius: var(--radius-lg); padding: 1.75rem; margin-top: 1.25rem; color: #FFFFFF; text-align: left;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
             <span style="font-size: 1.25rem; font-weight: 800; color: #38BDF8;">MEDIBOOTH Voice Response</span>
-            <button class="btn btn-secondary" style="font-size: 0.85rem;" onclick="speakText('${escapeHtml(data.response)}')">🔊 Repeat Response</button>
+            <button id="kiosk-repeat-btn" class="btn btn-secondary" style="font-size: 0.85rem;">🔊 Repeat Response</button>
           </div>
           <p style="font-size: 1.15rem; line-height: 1.6; color: #F1F5F9; margin-bottom: 1.25rem;">
-            ${escapeHtml(data.response)}
+            ${escapeHtml(replyText)}
           </p>
           <div style="display: flex; gap: 1rem;">
             <button class="btn btn-primary" style="padding: 0.75rem 1.5rem; font-size: 1rem;" onclick="printReportSummary(STATE.selectedReport ? STATE.selectedReport.id : 'rep_001')">
@@ -1027,9 +1039,11 @@ async function handleKioskQuery(query) {
           </div>
         </div>
       `;
+      const repeatBtn = document.getElementById('kiosk-repeat-btn');
+      if (repeatBtn) repeatBtn.addEventListener('click', () => speakText(replyText));
     }
     if (window.voiceService) {
-      window.voiceService.speak(data.audio_text || data.response);
+      window.voiceService.speak(data.audio_text || replyText);
     }
   } catch (err) {
     if (output) {
