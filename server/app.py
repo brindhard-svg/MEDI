@@ -2,7 +2,8 @@ import os
 import json
 import sqlite3
 import urllib.parse
-from http.server import HTTPServer, SimpleHTTPRequestHandler
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+import socket
 import time
 import re
 import hashlib
@@ -525,6 +526,15 @@ class MedivoxAPIHandler(SimpleHTTPRequestHandler):
             return get_session_user(token)
         return None
 
+    def translate_path(self, path):
+        parsed = urllib.parse.urlparse(path).path
+        if parsed == '/' or parsed == '':
+            parsed = '/index.html'
+        rel = parsed.lstrip('/')
+        if rel.startswith('public/'):
+            rel = rel[len('public/'):]
+        return os.path.normpath(os.path.join(PUBLIC_DIR, rel))
+
     def do_GET(self):
         client_ip = self.client_address[0]
         if not check_rate_limit(client_ip):
@@ -536,11 +546,6 @@ class MedivoxAPIHandler(SimpleHTTPRequestHandler):
         query = urllib.parse.parse_qs(parsed.query)
 
         if not path.startswith('/api/'):
-            base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'public'))
-            if path == '/' or path == '':
-                self.path = '/public/index.html'
-            else:
-                self.path = '/public' + path
             return SimpleHTTPRequestHandler.do_GET(self)
 
         if path == '/api/health':
@@ -921,10 +926,21 @@ class MedivoxAPIHandler(SimpleHTTPRequestHandler):
             'message': 'Report successfully analyzed with AI OCR engine.'
         })
 
+PUBLIC_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'public'))
+
+class DualStackServer(ThreadingHTTPServer):
+    address_family = socket.AF_INET6
+
+    def server_bind(self):
+        self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        super().server_bind()
+
 if __name__ == '__main__':
     init_db()
     port = 8080
-    server_address = ('0.0.0.0', port)
-    httpd = HTTPServer(server_address, MedivoxAPIHandler)
+    try:
+        httpd = DualStackServer(('::', port), MedivoxAPIHandler)
+    except Exception:
+        httpd = ThreadingHTTPServer(('0.0.0.0', port), MedivoxAPIHandler)
     print(f"MEDIVOX Secure Server initialized on http://localhost:{port}")
     httpd.serve_forever()
