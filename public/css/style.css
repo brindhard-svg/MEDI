@@ -928,3 +928,81 @@ body {
   .navbar { padding: 0.75rem 1rem; flex-wrap: wrap; gap: 0.75rem; }
   .main-wrapper { padding: 1rem; }
 }
+
+/* Additional refinements for report items, cards, and animations */
+.report-item-card {
+  padding: 0.85rem 1rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  margin-bottom: 0.65rem;
+  cursor: pointer;
+  transition: var(--trans-spring);
+}
+
+.report-item-card:hover {
+  border-color: var(--teal-500);
+  background: var(--bg-subtle);
+  transform: translateY(-1px);
+}
+
+.report-item-card.selected {
+  border-color: var(--lavender-600);
+  background: var(--bg-accent-subtle);
+  box-shadow: 0 0 0 1px var(--lavender-600);
+}
+
+.dropzone {
+  border: 2px dashed var(--border-medium);
+  border-radius: var(--radius-md);
+  padding: 2.25rem 1.5rem;
+  text-align: center;
+  background: var(--bg-subtle);
+  cursor: pointer;
+  transition: var(--trans-spring);
+}
+
+.dropzone:hover, .dropzone.dragover {
+  border-color: var(--teal-500);
+  background: var(--teal-subtle);
+}
+
+.dropzone-icon {
+  font-size: 2.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.transcription-live-card {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  padding: 1rem;
+  margin: 1rem 0;
+  min-height: 50px;
+  font-size: 0.95rem;
+  text-align: left;
+}
+
+.voice-action-row {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.voice-hero-avatar {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--teal-500) 0%, var(--lavender-600) 100%);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 1rem;
+  cursor: pointer;
+  transition: var(--trans-spring);
+}
+
+.voice-hero-avatar:hover {
+  transform: scale(1.06);
+}

@@ -1,0 +1,5 @@
+Diagnostic Lab Patient: Arun Kumar
+Fasting Blood Glucose: 138 mg/dL
+HbA1c: 7.2%
+Total Cholesterol: 215 mg/dL
+Blood Pressure: 130/84 mmHg
